@@ -1,0 +1,17 @@
+# Install a CUDA build of torch first (see RUNBOOK.md). Versions below are the ones tested on 2026-11-29.
+torch>=2.5
+transformers>=4.48
+accelerate
+bitsandbytes
+huggingface_hub
+datasets
+math-verify[antlr4_13_2]
+sympy
+z3-solver
+numpy
+scipy
+scikit-learn
+matplotlib
+pyyaml
+tqdm
+pytest

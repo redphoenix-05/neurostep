@@ -1,0 +1,36 @@
+# Python / tooling
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Office lock files
+~$*
+
+# Model weights / caches
+*.safetensors
+*.bin
+*.gguf
+model/
+models/
+
+# Experiment outputs: raw generations and caches are large -> back them up separately
+results/**/generations.jsonl
+results/**/scores.jsonl
+results/**/prm_scores_*.jsonl
+results/**/*.npy
+results/**/*.tar.gz
+results/smoke_*/
+
+# Helper files used only to launch the GPU runs and fetch their outputs
+gpu_runs/
+results/*/adaptive-fover-*.py
+results/*/adaptive-fover-*.log
+results/*/kernel-metadata.json
+results/*/logs/
+
+# Notes (only this README is published)
+*.md
+!/README.md
