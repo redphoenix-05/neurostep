@@ -1,6 +1,6 @@
 """Baselines B1-B5, all on the SAME engine as the controller so tokens and FLOPs are comparable.
 
-B1 vanilla       plain decoding until EOS (or max_new_tokens)
+B1 vanilla       plain decoding until EOS; at max_new_tokens it gets the same forced answer as the controller
 B2 static_steer  constant lambda on the reasoning-strength direction (Sheng et al., NeurIPS 2025)
 B3 nothink       ASRR zero-shot prefix "Okay, I think I have finished thinking.\\n</think>"
 B4 budget_force  s1-style: force </think> after `budget_tokens` thinking tokens
@@ -47,8 +47,14 @@ def run_baseline(cfg: ExperimentConfig, engine: Engine, hooks: LayerHooks, promp
     if m in ("vanilla", "static_steer"):
         st = engine.start(prompt)
         start = len(st.ids)
-        _, reason = engine.generate_until(st, dec.temperature, dec.top_p, dec.max_new_tokens)
-        res = _result(engine, st, start, reason)
+        # Same end-of-budget protocol as the controller: max_new_tokens for thinking, then ANSWER_TOKENS
+        # for the answer, with </think> forced if the budget ran out (stop_reason stays "budget").
+        _, reason = engine.generate_until(st, dec.temperature, dec.top_p, dec.max_new_tokens, stop_at_think_end=True)
+        if reason == "budget":
+            engine.append_text(st, THINK_CLOSE)
+        if reason != "eos":
+            engine.generate_until(st, dec.temperature, dec.top_p, ANSWER_TOKENS)
+        res = _result(engine, st, start, "budget" if reason == "budget" else "eos")
 
     elif m == "nothink":
         st = engine.start(prompt + NOTHINK_PREFIX)

@@ -10,19 +10,18 @@ Ariyan Aftab Spandan (Roll 2107045) · Supervisor: Md. Abdul Awal · CSE 4000, D
 
 ## ▶ Next step (keep this section current)
 
-**Status on 2026-11-29:** all code is written and tested on CPU (17/17 tests pass; the smoke test runs every
-method end to end with a tiny model). **No real experiment has been run yet. No result in this folder is
-a thesis result yet.**
+**Status on 2026-12-24:** a pilot has been run (R1-1.5B, MATH500 problems 0–59, one sample, 8,192-token budget).
+**It does not show an accuracy gain yet:** in those runs only the controller and budget forcing got a forced answer
+when the budget ran out; vanilla and static steering did not. On the 51 problems that vanilla finished, the
+controller solved 47 and vanilla 46. The code is now fixed, and the comparison must be re-run.
 
-**Do next, in order, on a machine with a ≥16 GB NVIDIA GPU** (see section 3):
+**Do next, in order:**
 
-1. `python scripts/download_models.py` (about 19 GB)
-2. `python -m pytest tests -q`, then `python scripts/smoke_test.py --real`
-3. Measure the cost of the 20-problem runs (section 5, step C). Agree the GPU-hour budget with your supervisor.
-4. Run the verifier study (section 5, step D) until it prints **GATE: GO** or **GATE: NO-GO**.
-5. If GO: make the controller process several samples at once (batched decoding with per-sample rollback).
-   The one-sample-at-a-time controller would need hundreds of GPU-hours per benchmark
-   (see section 3).
+1. Re-run B1, B2 and the random-score control on problems 0–59 under new `exp_id`s.
+2. Repeat the verifier gate with many more pairs and with natural errors (pilot: **NO-GO**, 21% false alarms, limit 15%).
+3. Label a sample of flagged steps by hand, to test whether errors that persist matter more than brief ones.
+4. Tune the thresholds on `dev`, then freeze them.
+5. Batch the controller, then run the full grid with equal-compute self-consistency and PRM best-of-N.
 
 When a step is done, tick it in the status table (section 7), add a line to the change log (section 8),
 and rewrite this box with the new next step.
@@ -75,7 +74,7 @@ neurostep/
 │   └── pipeline.py        builds everything and runs one benchmark
 ├── configs/               one YAML per experiment (16 files)
 ├── scripts/               command-line entry points (section 4)
-├── tests/                 pytest: 17 tests
+├── tests/                 pytest: 20 tests
 ├── data/
 │   ├── splits/            frozen split id lists + content hashes (cite in the paper)
 │   └── custom/            put extra benchmarks here (AIME 2025/2026, HMMT) as JSONL
@@ -111,7 +110,6 @@ GPUs without bfloat16 (T4, P100, GTX 16xx) are detected and switched to float16 
 
 | Script | What it does | Writes to |
 | --- | --- | --- |
-| `download_models.py [--all]` | Downloads weights (core ≈ 19 GB, all ≈ 65 GB) | HF cache |
 | `freeze_splits.py` | Writes split id lists and hashes | `data/splits/` |
 | `smoke_test.py [--real]` | Every method on 2 problems with a short budget | deleted afterwards |
 | `run_generation.py <config> [--set k=v ...]` | Any baseline or Adaptive FoVer on a benchmark (resumable) | `results/<exp_id>/` |
@@ -121,6 +119,7 @@ GPUs without bfloat16 (T4, P100, GTX 16xx) are detected and switched to float16 
 | `run_tier1_injected.py` | Scores the pairs and prints **GATE: GO / NO-GO** | `results/tier1_injected_*` |
 | `run_rq1_probe.py` | RQ1: budget-probe shift after a planted error (Wilcoxon + Holm), plus an error probe | `results/rq1_probe_*` |
 | `rerank_bestofn.py <run_dir>` | B6: PRM best-of-N from existing vanilla samples | `<run_dir>/bestofn_summary.json` |
+| `analyze_flag_persistence.py` | Offline: how long low verifier scores last in logged runs (needs the raw generations) | `results/analysis_flag_persistence/` |
 | `summarize.py --dataset X --reference Y` | Main table with CIs and paired tests, plus Pareto plots | `results/summary_X/` |
 
 Any config value can be overridden: `--set split_limit=50 decoding.num_samples=1 controller.tau_rev=0.3 exp_id=new_name`.
@@ -132,8 +131,8 @@ A results folder refuses a different config under the same `exp_id`, so change `
 ```bash
 pip install torch --index-url https://download.pytorch.org/whl/cu124   # CUDA build; match your driver
 pip install -r requirements.txt
-python scripts/download_models.py
 ```
+The model weights (about 19 GB for the core pair) are downloaded automatically on the first run.
 
 **B. Prove the pipeline works on this machine**
 ```bash
@@ -198,7 +197,7 @@ python scripts/summarize.py --dataset math500 --reference b1_vanilla_1p5b_math50
 | af_revise | + REVISE | contribution of rollback |
 | af_full | steering + STOP + REVISE | main method without Tier 2 |
 | af_full_t2 | + Tier 2 | **main method** |
-| abl_randomprm | random scores instead of the PRM | does the verifier signal matter? |
+| abl_randomprm | random scores drawn from the real PRM score distribution | does the verifier signal matter? |
 | abl_nohint | Tier 2 without the hint text | does the hint matter? |
 | tune_af_full_1p5b_dev | af_full on dev | threshold tuning only |
 
@@ -217,10 +216,10 @@ Decoding for all runs: temperature 0.6, top-p 0.95, up to 32,768 new tokens, 8 s
 | Verifier study scripts + gate | ✅ done |
 | RQ1 probe + statistics | ✅ done |
 | Metrics, paired tests, Pareto plots | ✅ done, tested |
-| Model weights downloaded | ⬜ to do |
-| Real-model smoke test | ⬜ to do |
-| Cost measurement | ⬜ to do |
-| Verifier study result (GO / NO-GO) | ⬜ to do |
+| Model weights downloaded | ✅ done |
+| Real-model smoke test | ✅ done |
+| Cost measurement | ✅ done (about 4–5 min per problem on a T4) |
+| Verifier study result (GO / NO-GO) | ⚠ NO-GO on 38 pairs; repeat with more |
 | RQ1 result | ⬜ to do |
 | Threshold tuning on dev | ⬜ to do |
 | Main grid on R1-1.5B (MATH500, AIME 2024) | ⬜ to do |
@@ -243,6 +242,7 @@ Decoding for all runs: temperature 0.6, top-p 0.95, up to 32,768 new tokens, 8 s
 | 2026-12-06 | Cloud-GPU dry runs: fixed two tests that left inputs on CPU, smoke-test GPU memory leak between methods; added `run_hf_batched_vanilla.py`; ProcessBench and gate scripts now write rows incrementally and take `--deadline_s`. Phase-1 run launched on a cloud GPU (2 × T4). |
 | 2026-12-08 | Phase 2 run; `run_hf_batched_baselines.py` (B1–B4 batched, answer pass of budget forcing in small groups after an out-of-memory error). Stage-1 run as a notebook. Removed `run_hf_batched_vanilla.py` (replaced by `run_hf_batched_baselines.py --method vanilla`) and the unused vLLM script; the Phase-2 launcher is kept with its results in `results/phase2/`. |
 | 2026-11-29 | Workspace reorganised for the pre-defense: base repos now in `../05_Base_Paper_Implementations/` (`BASE_REPOS` updated), planning docs in `../04_Research_Planning/`; run metadata now flags uncommitted changes in `adaptive_fover/`, `configs/`, `scripts/`. 17 tests pass. |
+| 2026-12-24 | Fixed: vanilla and static steering now get the same forced answer at the end of the budget as the controller. Random-score control now draws from real verifier scores (the old one never triggered REVISE). Added `analyze_flag_persistence.py` and 3 tests. |
 
 ## 9. Rules that keep the results publishable
 

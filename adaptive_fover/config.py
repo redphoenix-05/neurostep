@@ -49,6 +49,7 @@ class ControllerConfig:
     enable_revise: bool = True
     enable_tier2: bool = False
     random_prm: bool = False          # control: replace v_k by a random score
+    random_prm_scores: Optional[str] = "data/random_control_scores.json"  # real scores to draw from
     # Probe (RQ1 / logging)
     probe_layer: int = 14
 

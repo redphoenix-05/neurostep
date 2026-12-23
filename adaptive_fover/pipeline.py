@@ -1,10 +1,12 @@
 """Builds the objects an experiment needs and runs one benchmark end to end."""
 from __future__ import annotations
 
+import json
 import time
 
 from tqdm import tqdm
 
+from . import PACKAGE_ROOT
 from .baselines import run_baseline
 from .config import ExperimentConfig
 from .controller import AdaptiveController
@@ -30,7 +32,10 @@ def build_policy(cfg: ExperimentConfig):
 
 def build_prm(cfg: ExperimentConfig, policy_model=None, policy_tok=None):
     if cfg.controller.random_prm:
-        return RandomPRM(seed=0)
+        # The control must trigger REVISE/STOP as often as the real verifier does, so it draws from the
+        # real verifier's scores. (Runs before 2026-12-24 used Beta(8,1), which never triggered REVISE.)
+        path = PACKAGE_ROOT / cfg.controller.random_prm_scores
+        return RandomPRM(seed=0, empirical=json.loads(path.read_text(encoding="utf-8"))["scores"])
     if cfg.prm_model == cfg.policy_model and policy_model is not None:
         return FoVerPRM(policy_model, policy_tok)
     model, tok = load_model_and_tokenizer(cfg.prm_model, cfg.device, cfg.dtype, cfg.prm_load_in_4bit)
